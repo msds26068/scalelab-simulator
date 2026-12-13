@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScaleLab — Interactive System Architecture &amp; Data Pipeline Simulator</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --purple: #818cf8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  /* TOP BAR */
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    z-index: 10;
+  }
+  .title-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-badge {
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    color: #0b1120;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    letter-spacing: 0.4px;
+  }
+  .title-area h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  .title-area p {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .control-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+  }
+  .control-pill select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+  }
+  .control-pill input[type="range"] {
+    width: 110px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .val-badge {
+    font-family: monospace;
+    color: var(--accent);
+    font-weight: 700;
+    min-width: 58px;
+  }
+  button.btn {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 12px;
+    border-radius: 7px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button.btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  button.btn.primary {
+    background: var(--accent);
+    color: #0b1120;
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  button.btn.primary:hover {
+    opacity: 0.9;
+    color: #0b1120;
+  }
+  button.btn.danger {
+    border-color: rgba(239, 68, 68, 0.5);
+    color: var(--red);
+  }
+  button.btn.danger:hover {
+    background: rgba(239, 68, 68, 0.15);
+  }
+
+  /* MAIN LAYOUT */
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 230px 1fr 290px;
+    overflow: hidden;
+  }
+  aside {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  aside.right-panel {
+    border-right: none;
+    border-left: 1px solid var(--border);
+  }
+  .panel-heading {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .part-btn {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 11px;
+    border-radius: 8px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+    transition: transform 0.1s, border-color 0.15s;
+  }
+  .part-btn:hover {
+    border-color: var(--accent);
+    transform: translateX(2px);
+  }
+  .part-info strong {
+    display: block;
+    font-size: 0.85rem;
+  }
+  .part-info span {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .part-icon {
+    font-size: 1.15rem;
+  }
+
+  /* CANVAS AREA */
+  .canvas-container {
+    position: relative;
+    background-color: #090e1a;
+    background-image: radial-gradient(#1e293b 1.2px, transparent 1.2px);
+    background-size: 22px 22px;
+    overflow: hidden;
+    user-select: none;
+  }
+  svg#wire-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+  .wire-line {
+    stroke: #475569;
+    stroke-width: 2.5;
+    fill: none;
+    cursor: pointer;
+    transition: stroke 0.2s;
+  }
+  .wire-line:hover {
+    stroke: var(--red);
+    stroke-width: 4;
+  }
+  .wire-line.active-flow {
+    stroke: var(--accent);
+  }
+  .wire-line.congested {
+    stroke: var(--red);
+  }
+  .packet-dot {
+    fill: #38bdf8;
+    pointer-events: none;
+  }
+  .packet-dot.error {
+    fill: #ef4444;
+  }
+
+  /* NODES */
+  .node {
+    position: absolute;
+    touch-action: none;
+    width: 150px;
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    z-index: 2;
+    cursor: grab;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .node:active {
+    cursor: grabbing;
+  }
+  .node.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+  }
+  .node.overloaded {
+    border-color: var(--red);
+    animation: pulseRed 1s infinite;
+  }
+  .node.crashed {
+    border-color: var(--red);
+    background: rgba(127, 29, 29, 0.45);
+    opacity: 0.85;
+  }
+  @keyframes pulseRed {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  }
+  .node-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+  }
+  .node-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .copy-badge {
+    background: #0f172a;
+    color: var(--accent);
+    font-family: monospace;
+    font-size: 0.72rem;
+    padding: 1px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .node-stats {
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    font-family: monospace;
+  }
+  .load-bar-bg {
+    width: 100%;
+    height: 6px;
+    background: #0f172a;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .load-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--green);
+    transition: width 0.2s, background 0.2s;
+  }
+  /* Round + connector button */
+  .connect-btn {
+    position: absolute;
+    right: -11px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #0b1120;
+    border: 2px solid var(--bg);
+    font-weight: 900;
+    font-size: 0.95rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 5;
+  }
+  .connect-btn:hover {
+    transform: translateY(-50%) scale(1.18);
+  }
+  .connect-btn.linking {
+    background: var(--yellow);
+    animation: pulseYellow 0.8s infinite;
+  }
+  @keyframes pulseYellow {
+    0%, 100% { transform: translateY(-50%) scale(1); }
+    50% { transform: translateY(-50%) scale(1.25); }
+  }
+
+  /* RIGHT PANEL CARDS */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .metric-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .metric-card .m-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .metric-card .m-val {
+    font-family: monospace;
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-top: 2px;
+    color: var(--green);
+  }
+  .inspector-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 0.82rem;
+  }
+  .inspector-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .fix-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fix-item {
+    background: rgba(239, 68, 68, 0.12);
+    border-left: 3px solid var(--red);
+    padding: 8px 10px;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.78rem;
+    color: #fecaca;
+  }
+  .fix-item.ok {
+    background: rgba(16, 185, 129, 0.12);
+    border-left-color: var(--green);
+    color: #a7f3d0;
+  }
+  .how-to-play {
+    position: absolute;
+    bottom: 12px;
+    left: 14px;
+    right: 14px;
+    background: rgba(17, 24, 39, 0.92);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.76rem;
+    color: var(--muted);
+    z-index: 4;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .how-to-play strong {
+    color: var(--text);
+  }
+  .control-pill { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+  .control-pill select { max-width: 100%; min-width: 0; }
+  .pass { font-size: 0.8rem; font-weight: 700; margin-top: 8px; }
+  .stage { overflow: auto; position: relative; background: #090e1a; }
+  .stage .canvas-container { width: 100%; height: 100%; min-width: 840px; min-height: 500px; }
+  @media (max-width: 900px) {
+    body { height: auto; overflow: auto; }
+    .workspace { grid-template-columns: minmax(0,1fr); overflow: visible; }
+    .stage { height: 560px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <span class="logo-badge">ScaleLab</span>
+    <div>
+      <h1>ScaleLab Architecture Simulator</h1>
+      <p>Build an architecture, send traffic, and find out what breaks first &bull; Shehza Amjad (MSDS26068)</p>
+    </div>
+  </div>
+
+  <div class="top-controls">
+    <div class="control-pill">
+      <span>Challenge:</span>
+      <select id="challenge-select" onchange="loadChallengeInfo()">
+        <option value="startup">1. High-Read Web App (2,000 RPS)</option>
+        <option value="ml">2. Real-Time ML Inference API (3,500 RPS)</option>
+        <option value="analytics">3. Streaming Data Pipeline (5,000 RPS)</option>
+      </select>
+    </div>
+
+    <div class="control-pill">
+      <span>Traffic:</span>
+      <input type="range" id="traffic-slider" min="100" max="6000" step="100" value="1200" oninput="updateTrafficLabel()">
+      <span class="val-badge" id="traffic-val">1,200/s</span>
+    </div>
+
+    <div class="control-pill">
+      <span>Reads:</span>
+      <input type="range" id="reads-slider" min="0" max="100" step="5" value="80" oninput="updateTrafficLabel()">
+      <span class="val-badge" id="reads-val">80%</span>
+    </div>
+
+    <button class="btn primary" id="pause-btn" onclick="toggleTraffic()">Pause traffic</button>
+    <button class="btn" onclick="loadWorkingDesign()">Show a working design</button>
+    <button class="btn danger" onclick="startOver()">Start over</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- LEFT SIDEBAR: ADD A PART -->
+  <aside>
+    <div>
+      <div class="panel-heading">Add a part</div>
+      <button class="part-btn" onclick="addNode('client')">
+        <div class="part-info">
+          <strong>Users / Traffic</strong>
+          <span>Entry point for requests</span>
+        </div>
+        <span class="part-icon">🌐</span>
+      </button>
+
+      <button class="part-btn" onclick="addNode('lb')">
+        <div class="part-info">
+          <strong>Load Balancer</strong>
+          <span>Cap: 4,000 RPS | 2 ms</span>
+        </div>
+        <span class="part-icon">⚖️</span>
+      </button>
+
+      <button class="part-btn" onclick="addNode('api')">
+        <div class="part-info">
+          <strong>App / ML Server</strong>
+          <span>Cap: 800 RPS | 18 ms</span>
+        </div>
+        <span class="part-icon">🖥️</span>
+      </button>
+
+      <button class="part-btn" onclick="addNode('cache')">
+        <div class="part-info">
+          <strong>Redis Cache</strong>
+          <span>Cap: 5,000 RPS | 3 ms</span>
+        </div>
+        <span class="part-icon">⚡</span>
+      </button>
+
+      <button class="part-btn" onclick="addNode('queue')">
+        <div class="part-info">
+          <strong>Kafka Queue</strong>
+          <span>Cap: 4,500 RPS | 5 ms</span>
+        </div>
+        <span class="part-icon">📨</span>
+      </button>
+
+      <button class="part-btn" onclick="addNode('db')">
+        <div class="part-info">
+          <strong>Primary Database</strong>
+          <span>Cap: 600 RPS | 35 ms per copy</span>
+        </div>
+        <span class="part-icon">🗄️</span>
+      </button>
+    </div>
+
+    <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); padding: 10px; border-radius: 8px; font-size: 0.76rem; color: #cbd5e1;">
+      <strong style="color: var(--accent); display: block; margin-bottom: 4px;">Challenge Goal:</strong>
+      <span id="challenge-desc"></span>
+      <div class="pass" id="pass-status"></div>
+    </div>
+  </aside>
+
+  <!-- CENTER INTERACTIVE CANVAS -->
+  <div class="stage"><div class="canvas-container" id="canvas-area">
+    <svg id="wire-layer"></svg>
+
+    <div class="how-to-play">
+      <span><strong>How to play:</strong> Add parts, press the round <strong>+</strong> on a part and click the target part to connect. Click a wire to remove it. Select a part to add copies or crash one.</span>
+      <span id="link-status" style="color: var(--yellow); font-weight: 600;"></span>
+    </div>
+  </div>
+
+  </div>
+
+  <!-- RIGHT SIDEBAR: LIVE METRICS, INSPECTOR & WHAT TO FIX -->
+  <aside class="right-panel">
+    <div>
+      <div class="panel-heading">Live metrics</div>
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="m-label">Throughput</div>
+          <div class="m-val" id="m-rps">0 RPS</div>
+        </div>
+        <div class="metric-card">
+          <div class="m-label">Success Rate</div>
+          <div class="m-val" id="m-success">100%</div>
+        </div>
+        <div class="metric-card">
+          <div class="m-label">Est. Latency</div>
+          <div class="m-val" id="m-latency">0 ms</div>
+        </div>
+        <div class="metric-card">
+          <div class="m-label">Est. Cost</div>
+          <div class="m-val" id="m-cost" style="color: var(--accent);">$0/hr</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-heading">Selected part</div>
+      <div class="inspector-box" id="inspector-panel">
+        <span style="color: var(--muted);">Click any node on the canvas to inspect capacity, scale replicas, or simulate a node crash.</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-heading">What to fix</div>
+      <div class="fix-list" id="fix-list">
+        <div class="fix-item ok">No bottlenecks detected yet.</div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const NODE_SPECS = {
+  client: { name: 'Users', icon: '🌐', cap: 999999, latency: 1, cost: 0 },
+  lb:     { name: 'Load Balancer', icon: '⚖️', cap: 4000, latency: 2, cost: 15 },
+  api:    { name: 'App Server', icon: '🖥️', cap: 800, latency: 18, cost: 25 },
+  cache:  { name: 'Redis Cache', icon: '⚡', cap: 5000, latency: 3, cost: 20 },
+  queue:  { name: 'Kafka Queue', icon: '📨', cap: 4500, latency: 5, cost: 22 },
+  db:     { name: 'Database', icon: '🗄️', cap: 600, latency: 35, cost: 40 }
+};
+
+let nodes = [];
+let wires = [];
+let nextId = 1;
+let selectedNodeId = null;
+let connectingFromId = null;
+let trafficPaused = false;
+let packets = [];
+let backlogRps = 0;
+
+const CHALLENGES = {
+  startup:   { rps: 2000, reads: 80, lat: 60, text: 'Serve 2,000 RPS (80% reads) with under 1% errors and latency under 60 ms. Hint: a cache protects the database.',
+               design: { lb: 1, api: 4, cache: 1, db: 3 } },
+  ml:        { rps: 3500, reads: 90, lat: 60, text: 'Serve 3,500 ML inference requests/sec (90% reads) under 60 ms. Scale App/ML Servers behind Load Balancers.',
+               design: { lb: 2, api: 7, cache: 1, db: 3 } },
+  analytics: { rps: 5000, reads: 20, lat: 60, text: 'Ingest 5,000 RPS (80% writes) under 60 ms with no backlog. Buffer writes in a Kafka Queue and scale the Database.',
+               design: { lb: 2, api: 10, cache: 1, queue: 2, db: 9 } }
+};
+
+const canvasArea = document.getElementById('canvas-area');
+const wireLayer = document.getElementById('wire-layer');
+
+function updateTrafficLabel() {
+  const t = parseInt(document.getElementById('traffic-slider').value);
+  const r = parseInt(document.getElementById('reads-slider').value);
+  document.getElementById('traffic-val').textContent = t.toLocaleString() + '/s';
+  document.getElementById('reads-val').textContent = r + '%';
+}
+
+function loadChallengeInfo() {
+  const c = CHALLENGES[document.getElementById('challenge-select').value];
+  document.getElementById('traffic-slider').value = c.rps;
+  document.getElementById('reads-slider').value = c.reads;
+  document.getElementById('challenge-desc').textContent = c.text;
+  updateTrafficLabel();
+}
+
+function addNode(type, x = null, y = null, copies = 1) {
+  const spec = NODE_SPECS[type];
+  const node = {
+    id: nextId++,
+    type,
+    name: spec.name,
+    icon: spec.icon,
+    x: x !== null ? x : 80 + (nodes.length % 4) * 185,
+    y: y !== null ? y : 70 + Math.floor(nodes.length / 4) * 120,
+    copies: copies,
+    down: 0,
+    incomingRps: 0,
+    loadPct: 0
+  };
+  nodes.push(node);
+  renderAll();
+  selectNode(node.id);
+  return node;
+}
+
+function selectNode(id) {
+  selectedNodeId = id;
+  renderNodes();
+  renderInspector();
+}
+
+function startConnect(e, fromId) {
+  e.stopPropagation();
+  if (connectingFromId === fromId) {
+    connectingFromId = null;
+    document.getElementById('link-status').textContent = '';
+  } else {
+    connectingFromId = fromId;
+    const src = nodes.find(n => n.id === fromId);
+    document.getElementById('link-status').textContent = `Click target part to connect from ${src.name}...`;
+  }
+  renderNodes();
+}
+
+function completeConnect(toId) {
+  const status = document.getElementById('link-status');
+  let message = '';
+  if (connectingFromId && connectingFromId !== toId) {
+    const src = nodes.find(n => n.id === connectingFromId);
+    const dst = nodes.find(n => n.id === toId);
+    const reaches = (a, b, seen = new Set()) => a === b || wires.some(w => w.from === a && !seen.has(w.to) && seen.add(w.to) && reaches(w.to, b, seen));
+    if (dst.type === 'client' || src.type === 'db' || reaches(toId, connectingFromId)) message = 'That connection is not allowed (no loops, nothing flows back to Users).';
+    else if (!wires.some(w => w.from === connectingFromId && w.to === toId)) wires.push({ from: connectingFromId, to: toId });
+  }
+  connectingFromId = null;
+  status.textContent = message;
+  renderAll();
+}
+
+function removeWire(idx) {
+  wires.splice(idx, 1);
+  renderAll();
+}
+
+function changeCopies(delta) {
+  const node = nodes.find(n => n.id === selectedNodeId);
+  if (!node || node.type === 'client') return;
+  node.copies = Math.max(1, Math.min(12, node.copies + delta));
+  node.down = Math.min(node.down, node.copies);
+  renderAll();
+  renderInspector();
+}
+
+function crashOne() {
+  const node = nodes.find(n => n.id === selectedNodeId);
+  if (!node || node.type === 'client') return;
+  node.down = Math.min(node.copies, node.down + 1);
+  renderAll();
+  renderInspector();
+}
+
+function recoverAll() {
+  const node = nodes.find(n => n.id === selectedNodeId);
+  if (!node) return;
+  node.down = 0;
+  renderAll();
+  renderInspector();
+}
+
+function deleteSelectedNode() {
+  if (!selectedNodeId) return;
+  nodes = nodes.filter(n => n.id !== selectedNodeId);
+  wires = wires.filter(w => w.from !== selectedNodeId && w.to !== selectedNodeId);
+  selectedNodeId = null;
+  renderAll();
+  renderInspector();
+}
+
+function toggleTraffic() {
+  trafficPaused = !trafficPaused;
+  document.getElementById('pause-btn').textContent = trafficPaused ? 'Resume traffic' : 'Pause traffic';
+}
+
+function startOver() {
+  nodes = [];
+  wires = [];
+  packets = [];
+  selectedNodeId = null;
+  connectingFromId = null;
+  document.getElementById('link-status').textContent = '';
+  addNode('client', 45, 175, 1);
+  renderAll();
+  renderInspector();
+}
+
+function loadWorkingDesign() {
+  const c = CHALLENGES[document.getElementById('challenge-select').value];
+  nodes = [];
+  wires = [];
+  packets = [];
+  nextId = 1;
+  connectingFromId = null;
+  const d = c.design;
+  const client = addNode('client', 10, 200, 1);
+  const lb = addNode('lb', 176, 200, d.lb);
+  const api = addNode('api', 342, 200, d.api);
+  const cache = addNode('cache', 508, 70, d.cache);
+  const queue = d.queue ? addNode('queue', 508, 330, d.queue) : null;
+  const db = addNode('db', 674, 200, d.db);
+  const link = (a, b) => wires.push({ from: a.id, to: b.id });
+  link(client, lb); link(lb, api); link(api, cache); link(api, db);
+  if (queue) { link(api, queue); link(queue, db); }
+  loadChallengeInfo();
+  selectNode(api.id);
+  renderAll();
+}
+
+// RENDERING
+function renderAll() {
+  renderNodes();
+  renderWires();
+}
+
+let drag = null;
+window.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const rect = canvasArea.getBoundingClientRect();
+  const x = Math.max(10, Math.min(rect.width - 160, e.clientX - drag.dx));
+  const y = Math.max(10, Math.min(rect.height - 90, e.clientY - drag.dy));
+  if (Math.abs(x - drag.node.x) + Math.abs(y - drag.node.y) < 2) return;
+  drag.node.x = x; drag.node.y = y;
+  const el = canvasArea.querySelector(`.node[data-id="${drag.node.id}"]`);
+  if (el) { el.style.left = x + 'px'; el.style.top = y + 'px'; }
+  renderWires();
+});
+window.addEventListener('pointerup', () => { drag = null; });
+window.addEventListener('pointercancel', () => { drag = null; });
+
+function renderNodes() {
+  document.querySelectorAll('.node').forEach(el => el.remove());
+
+  nodes.forEach(node => {
+    const div = document.createElement('div');
+    div.className = 'node';
+    div.dataset.id = node.id;
+    if (node.id === selectedNodeId) div.classList.add('selected');
+    if (node.down >= node.copies) div.classList.add('crashed');
+    else if (node.loadPct > 100) div.classList.add('overloaded');
+
+    div.style.left = node.x + 'px';
+    div.style.top = node.y + 'px';
+
+    const spec = NODE_SPECS[node.type];
+    const dead = node.down >= node.copies;
+    const barColor = dead ? '#ef4444' : node.loadPct > 95 ? '#ef4444' : node.loadPct > 75 ? '#f59e0b' : '#10b981';
+
+    div.innerHTML = `
+      <div class="node-top">
+        <div class="node-title"><span>${node.icon}</span> ${node.name}</div>
+        ${node.type !== 'client' ? `<span class="copy-badge">x${node.copies}</span>` : ''}
+      </div>
+      <div class="node-stats">
+        <span>${dead ? 'CRASHED' : Math.round(node.incomingRps) + ' RPS'}</span>
+        <span>${node.type === 'client' ? 'Source' : Math.round(node.loadPct) + '%'}</span>
+      </div>
+      <div class="load-bar-bg">
+        <div class="load-bar-fill" style="width: ${Math.min(100, node.loadPct)}%; background: ${barColor};"></div>
+      </div>
+      <div class="connect-btn ${connectingFromId === node.id ? 'linking' : ''}" title="Connect to another part">+</div>
+    `;
+
+    // Connect button click
+    div.querySelector('.connect-btn').addEventListener('click', (e) => startConnect(e, node.id));
+
+    // Node click (either completes a wire connection or selects node)
+    div.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (connectingFromId && connectingFromId !== node.id) {
+        completeConnect(node.id);
+      } else {
+        selectNode(node.id);
+      }
+    });
+
+    div.addEventListener('pointerdown', (e) => {
+      if (e.target.classList.contains('connect-btn')) return;
+      drag = { node, el: div, dx: e.clientX - node.x, dy: e.clientY - node.y };
+      e.preventDefault();
+    });
+
+    canvasArea.appendChild(div);
+  });
+}
+
+function renderWires() {
+  wireLayer.innerHTML = '';
+  wires.forEach((w, idx) => {
+    const src = nodes.find(n => n.id === w.from);
+    const dst = nodes.find(n => n.id === w.to);
+    if (!src || !dst) return;
+
+    const x1 = src.x + 150;
+    const y1 = src.y + 36;
+    const x2 = dst.x;
+    const y2 = dst.y + 36;
+    const cx = (x1 + x2) / 2;
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const d = `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+    path.setAttribute('d', d);
+    path.classList.add('wire-line');
+    if (dst.loadPct > 100) path.classList.add('congested');
+    else if (!trafficPaused && src.incomingRps > 0) path.classList.add('active-flow');
+
+    path.addEventListener('click', () => removeWire(idx));
+    wireLayer.appendChild(path);
+  });
+}
+
+function renderInspector() {
+  const panel = document.getElementById('inspector-panel');
+  const node = nodes.find(n => n.id === selectedNodeId);
+  if (!node) {
+    panel.innerHTML = `<span style="color: var(--muted);">Click any node on the canvas to inspect capacity, scale replicas, or simulate a node crash.</span>`;
+    return;
+  }
+  const spec = NODE_SPECS[node.type];
+  if (node.type === 'client') {
+    panel.innerHTML = `
+      <strong>${node.icon} ${node.name}</strong>
+      <p style="color: var(--muted); font-size: 0.78rem; margin-top: 4px;">Generates incoming user traffic based on the top traffic slider. Connect it to a Load Balancer or Server.</p>
+    `;
+    return;
+  }
+
+  const totalCap = spec.cap * (node.copies - node.down);
+  panel.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>${node.icon} ${node.name}</strong>
+      <span style="font-family:monospace; color: var(--accent);">Healthy: ${node.copies - node.down}/${node.copies}</span>
+    </div>
+    <div style="font-size: 0.76rem; color: var(--muted); margin-top: 6px;">
+      Total Capacity: <strong style="color:var(--text);">${totalCap.toLocaleString()} RPS</strong><br>
+      Base Latency: <strong style="color:var(--text);">${spec.latency} ms</strong> | Cost: <strong style="color:var(--text);">$${spec.cost * node.copies}/hr</strong>
+    </div>
+    <div class="inspector-actions">
+      <button class="btn" onclick="changeCopies(1)">+ Add copy</button>
+      <button class="btn" onclick="changeCopies(-1)">- Remove copy</button>
+      <button class="btn danger" onclick="crashOne()">Crash one</button>
+      <button class="btn" onclick="recoverAll()">Recover all</button>
+      <button class="btn danger" onclick="deleteSelectedNode()">Delete part</button>
+    </div>
+  `;
+}
+
+// SIMULATION ENGINE TICK
+// Reads and writes are tracked separately and pushed through the graph in dependency order.
+function simulate(total, readRatio) {
+  const flow = {};
+  nodes.forEach(n => { flow[n.id] = { r: 0, w: 0 }; n.incomingRps = 0; n.loadPct = 0; });
+  const clients = nodes.filter(n => n.type === 'client');
+  clients.forEach(c => { flow[c.id] = { r: total * readRatio / clients.length, w: total * (1 - readRatio) / clients.length }; });
+  let dropped = clients.length ? 0 : total, latency = 0, backlog = 0;
+  const targetsOf = n => wires.filter(w => w.from === n.id).map(w => nodes.find(m => m.id === w.to)).filter(Boolean);
+  const alive = n => n.copies - n.down > 0;
+  const capacity = n => NODE_SPECS[n.type].cap * (n.copies - n.down);
+  const send = (list, r, w) => {
+    if (r + w <= 0) return;
+    const up = list.filter(alive);
+    const use = up.length ? up : list;
+    if (!use.length) { dropped += r + w; return; }
+    use.forEach(t => { flow[t.id].r += r / use.length; flow[t.id].w += w / use.length; });
+  };
+  // topological order (loops are blocked when wiring)
+  const order = [], seen = new Set();
+  const visit = n => { if (seen.has(n.id)) return; seen.add(n.id); targetsOf(n).forEach(visit); order.unshift(n); };
+  nodes.forEach(visit);
+
+  const queued = {};  // writes waiting in queues, delivered to the database later
+  order.forEach(n => {
+    let { r, w } = flow[n.id];
+    const inRps = r + w;
+    n.incomingRps = inRps;
+    const out = targetsOf(n);
+    if (n.type === 'client') { send(out, r, w); return; }
+    const cap = capacity(n);
+    n.loadPct = cap > 0 ? inRps / cap * 100 : (inRps > 0 ? 999 : 0);
+    if (inRps <= 0) return;
+    const ok = Math.min(1, cap / inRps);
+    dropped += inRps * (1 - ok); r *= ok; w *= ok;
+    // latency per request: time grows as a part gets busier; background writes are not counted
+    const asyncShare = n.type === 'db' ? Math.min(w, queued[n.id] || 0) : 0;
+    latency += (r + w - asyncShare) / total * NODE_SPECS[n.type].latency / (1 - Math.min(n.loadPct / 100, 0.9) * 0.75);
+
+    if (n.type === 'db') return;
+    if (n.type === 'cache') { if (w > 0) send(out, 0, w); return; }  // misses are routed by the server
+    if (n.type === 'queue') {
+      const dbs = out.filter(t => t.type === 'db' && alive(t));
+      if (!dbs.length) { dropped += w + r; return; }
+      const room = dbs.reduce((sum, d) => sum + Math.max(0, capacity(d) - flow[d.id].r - flow[d.id].w), 0);
+      const sent = Math.min(w, room);
+      backlog += w - sent;
+      dbs.forEach(d => { flow[d.id].w += sent / dbs.length; queued[d.id] = (queued[d.id] || 0) + sent / dbs.length; });
+      send(out.filter(t => t.type !== 'db'), r, 0);
+      return;
+    }
+    const caches = out.filter(t => t.type === 'cache');
+    const queues = out.filter(t => t.type === 'queue');
+    const dbs = out.filter(t => t.type === 'db');
+    if (n.type === 'api') {
+      const up = caches.filter(alive);
+      if (up.length) { send(up, r * 0.85, 0); r *= 0.15; }
+      send(dbs, r, 0);
+      send(queues.filter(alive).length ? queues : dbs, 0, w);
+    } else {
+      send(out, r, w);  // load balancer
+    }
+  });
+  dropped = Math.min(total, dropped);
+  return { dropped, latency, backlog, success: total ? (total - dropped) / total * 100 : 100 };
+}
+
+function runSimulationTick() {
+  const sliderTraffic = parseInt(document.getElementById('traffic-slider').value);
+  const reads = parseInt(document.getElementById('reads-slider').value);
+  const total = trafficPaused ? 0 : sliderTraffic;
+  const res = simulate(total, reads / 100);
+  backlogRps = res.backlog;
+  const totalCost = nodes.reduce((sum, n) => sum + NODE_SPECS[n.type].cost * (n.type === 'client' ? 0 : n.copies), 0);
+
+  const issues = [];
+  nodes.filter(n => n.type !== 'client').forEach(n => {
+    if (n.down >= n.copies && n.incomingRps > 0) issues.push(`${n.name} is CRASHED. Click "Recover all" or add a copy.`);
+    else if (n.loadPct > 100) issues.push(`${n.name} overloaded (${Math.round(n.loadPct)}%). Add more copies or send it less traffic.`);
+  });
+  if (res.backlog > 0) issues.push(`Queue backlog is growing by ${Math.round(res.backlog)} writes/sec. Add Database copies.`);
+  if (res.dropped > 0.5 && !issues.length) issues.push('Some requests have nowhere to go. Connect Users → Server → Database (queues need a Database too).');
+
+  document.getElementById('m-rps').textContent = Math.round(total - res.dropped).toLocaleString() + ' RPS';
+  const succEl = document.getElementById('m-success');
+  succEl.textContent = res.success.toFixed(1) + '%';
+  succEl.style.color = res.success < 95 ? 'var(--red)' : res.success < 99 ? 'var(--yellow)' : 'var(--green)';
+  const latEl = document.getElementById('m-latency');
+  latEl.textContent = Math.round(res.latency) + ' ms';
+  latEl.style.color = res.latency > 120 ? 'var(--red)' : res.latency > 60 ? 'var(--yellow)' : 'var(--green)';
+  document.getElementById('m-cost').textContent = '$' + totalCost + '/hr';
+
+  const c = CHALLENGES[document.getElementById('challenge-select').value];
+  const pass = document.getElementById('pass-status');
+  const atTarget = !trafficPaused && sliderTraffic === c.rps && reads === c.reads;
+  const won = atTarget && res.success >= 99 && res.latency < c.lat && res.backlog < 1;
+  pass.textContent = won ? '✅ Challenge passed' : atTarget ? '❌ Not passed yet' : `Set traffic ${c.rps.toLocaleString()} and reads ${c.reads}% to test`;
+  pass.style.color = won ? 'var(--green)' : atTarget ? 'var(--red)' : 'var(--muted)';
+
+  document.getElementById('fix-list').innerHTML = issues.length
+    ? issues.map(msg => `<div class="fix-item">${msg}</div>`).join('')
+    : `<div class="fix-item ok">System healthy. All requests served within capacity.</div>`;
+
+  nodes.forEach(n => {
+    const el = canvasArea.querySelector(`.node[data-id="${n.id}"]`);
+    if (!el) return;
+    const dead = n.type !== 'client' && n.down >= n.copies;
+    const stats = el.querySelector('.node-stats');
+    const fill = el.querySelector('.load-bar-fill');
+    stats.children[0].textContent = dead ? 'CRASHED' : Math.round(n.incomingRps) + ' RPS';
+    stats.children[1].textContent = n.type === 'client' ? 'Source' : Math.round(n.loadPct) + '%';
+    fill.style.width = Math.min(100, n.loadPct) + '%';
+    fill.style.background = n.loadPct > 95 ? '#ef4444' : n.loadPct > 75 ? '#f59e0b' : '#10b981';
+    el.classList.toggle('overloaded', !dead && n.loadPct > 100);
+  });
+  renderWires();
+}
+
+// ANIMATED TRAFFIC PACKETS
+function spawnPackets() {
+  if (trafficPaused) return;
+  const totalTraffic = parseInt(document.getElementById('traffic-slider').value);
+  if (totalTraffic <= 0) return;
+
+  wires.forEach(w => {
+    const src = nodes.find(n => n.id === w.from);
+    const dst = nodes.find(n => n.id === w.to);
+    if (!src || !dst || src.down >= src.copies || src.incomingRps <= 0) return;
+    if (Math.random() < Math.min(0.85, totalTraffic / 2500)) {
+      packets.push({
+        from: src,
+        to: dst,
+        t: 0,
+        error: dst.loadPct > 100
+      });
+    }
+  });
+}
+
+function animatePackets() {
+  document.querySelectorAll('.packet-dot').forEach(p => p.remove());
+  packets = packets.filter(p => p.t <= 1);
+  packets.forEach(p => {
+    p.t += 0.04;
+    const x1 = p.from.x + 150;
+    const y1 = p.from.y + 36;
+    const x2 = p.to.x;
+    const y2 = p.to.y + 36;
+    const cx = (x1 + x2) / 2;
+
+    const u = 1 - p.t;
+    const bx = u*u*u*x1 + 3*u*u*p.t*cx + 3*u*p.t*p.t*cx + p.t*p.t*p.t*x2;
+    const by = u*u*u*y1 + 3*u*u*p.t*y1 + 3*u*p.t*p.t*y2 + p.t*p.t*p.t*y2;
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', bx);
+    circle.setAttribute('cy', by);
+    circle.setAttribute('r', 4);
+    circle.classList.add('packet-dot');
+    if (p.error) circle.classList.add('error');
+    wireLayer.appendChild(circle);
+  });
+  requestAnimationFrame(animatePackets);
+}
+
+// Start with a starter architecture so user immediately sees traffic flowing
+loadWorkingDesign();
+setInterval(runSimulationTick, 350);
+setInterval(spawnPackets, 220);
+requestAnimationFrame(animatePackets);
+</script>
+</body>
+</html>
